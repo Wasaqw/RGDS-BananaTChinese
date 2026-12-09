@@ -28,7 +28,7 @@ namespace banana::gba
 		o.item = m.item ? (item ? item(m.item) : m.item) : 0;
 		o.level = m.level;
 		o.friendship = m.friendship;
-		o.nick = m.nick;
+		o.nick = (tables && tables->nonWestern) ? std::string() : m.nick;
 		// (a Pokémon not nicknamed has its species' name in the game's capitals: as the DS pages write it)
 		if (rom && o.species && o.species < rom->species.size())
 		{
@@ -90,7 +90,7 @@ namespace banana::gba
 		auto l = std::make_shared<nds::Live>();
 		l->valid = s.seen && !s.unknownRelease && !s.party.empty();
 		if (!l->valid) return l;
-		l->trainerName = s.player;
+		l->trainerName = (t && t->nonWestern) ? "玩家" : s.player;
 		if (s.tid >= 0) l->tid = (uint16_t)s.tid;
 		l->trainerKnown = s.tid >= 0;
 		if (s.sid >= 0) l->sid = (uint16_t)s.sid;

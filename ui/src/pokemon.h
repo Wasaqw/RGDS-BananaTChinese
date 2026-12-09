@@ -179,6 +179,7 @@ namespace banana::pkmn
 		};
 		Features has;
 		// what the other pages need (empty: not found)
+		bool nonWestern = false;			// non-Western (e.g. Chinese) ROM text: names supplied by zh_tw tables
 		int numSpecies = 412;				// the species table's length (with none at 0)
 		std::vector<std::string> abilities;
 		std::vector<std::array<uint8_t, 2>> speciesAbilities;	// by species, from the base stats (0x16, 0x17)

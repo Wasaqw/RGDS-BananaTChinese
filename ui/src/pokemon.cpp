@@ -1,5 +1,6 @@
 // banana-ui: the Pokémon companion's reading of the games (pokemon.h)
 #include "pokemon.h"
+#include "zh_tw_gen3.inc"
 #include "zip.h"
 #include <algorithm>
 #include <cstdio>
@@ -619,16 +620,32 @@ namespace banana::pkmn
 			// items, 0x1cc moves. Each checked by its first entries; one that isn't kept as the shape search found it
 			if (n < 0x200) return;
 			long sp = romPtr(rom, n, 0x144, 11 * 2);
-			if (sp < 0 || nameAt(rom + sp + 11, 11) <= 0) return;
-			int ns = countNames(rom, n, sp, 11, 2000);
 			long mvAt = romPtr(rom, n, 0x148, 26);
-			if (mvAt > sp && (mvAt - sp) / 11 < ns) ns = (int)((mvAt - sp) / 11);	// (Emerald's move names follow right after)
-			if (ns < 412) return;
-			t.numSpecies = ns;
-			t.species.clear();
-			for (int i = 0; i < ns; i++) t.species.push_back(decodeText(rom + sp + i * 11, 11));
+			bool western = sp >= 0 && nameAt(rom + sp + 11, 11) > 0;
+			int ns = 0;
+			if (western)
+			{
+				ns = countNames(rom, n, sp, 11, 2000);
+				if (mvAt > sp && (mvAt - sp) / 11 < ns) ns = (int)((mvAt - sp) / 11);	// (Emerald's move names follow right after)
+				if (ns < 412) return;
+				t.numSpecies = ns;
+				t.species.clear();
+				for (int i = 0; i < ns; i++) t.species.push_back(decodeText(rom + sp + i * 11, 11));
+			}
+			else
+			{
+				// Non-Western (e.g. Chinese) Gen III translation: verify retail species/move tables via numeric headers
+				if (sp < 0 || mvAt <= sp || (mvAt - sp) / 11 != 412) return;
+				long bsCheck = romPtr(rom, n, 0x1bc, 28 * 412);
+				long miCheck = romPtr(rom, n, 0x1cc, 12 * 355);
+				if (bsCheck < 0 || rom[bsCheck + 28] != 45 || rom[bsCheck + 28 + 6] != GRASS || rom[bsCheck + 28 + 7] != POISON) return;
+				if (miCheck < 0 || rom[miCheck + 13] != 40 || rom[miCheck + 14] != NORMAL || rom[miCheck + 15] != 100 || rom[miCheck + 16] != 35) return;
+				ns = 412;
+				t.nonWestern = true;
+				t.numSpecies = ns;
+			}
 			long mv = romPtr(rom, n, 0x148, 13 * 2);
-			if (mv >= 0 && nameAt(rom + mv + 13, 13) > 0)
+			if (western && mv >= 0 && nameAt(rom + mv + 13, 13) > 0)
 			{
 				int nm = countNames(rom, n, mv, 13, 2000);
 				t.moves.clear();
@@ -639,6 +656,17 @@ namespace banana::pkmn
 				{
 					t.moveInfo.clear();
 					for (int i = 0; i < nm; i++) { const uint8_t* e = rom + mi + i * 12; t.moveInfo.push_back({ e[1], e[2], e[3], e[4] }); }
+				}
+			}
+			else if (!western)
+			{
+				t.moves.clear();
+				for (int i = 0; i < 355; i++) t.moves.push_back(zh_tw::MOVES[i]);
+				long mi = romPtr(rom, n, 0x1cc, 12 * 355);
+				if (mi >= 0 && rom[mi + 13] == 40 && rom[mi + 14] == NORMAL && rom[mi + 15] == 100 && rom[mi + 16] == 35)
+				{
+					t.moveInfo.clear();
+					for (int i = 0; i < 355; i++) { const uint8_t* e = rom + mi + i * 12; t.moveInfo.push_back({ e[1], e[2], e[3], e[4] }); }
 				}
 			}
 			long bs = romPtr(rom, n, 0x1bc, 28 * (size_t)ns);
@@ -658,7 +686,7 @@ namespace banana::pkmn
 			if (ns > 412) cfru(t);
 			// abilities: their names' size from the gap between the first two ("-------", then Stench)
 			long ab = romPtr(rom, n, 0x1c0, 64);
-			if (ab >= 0 && nameAt(rom + ab, 32) > 0)
+			if (western && ab >= 0 && nameAt(rom + ab, 32) > 0)
 			{
 				size_t k = nameAt(rom + ab, 32) + 1, e = k;
 				while (e < 32 && (rom[ab + e] == 0xff || rom[ab + e] == 0)) e++;	// (the first's padding: ends or spaces)
@@ -669,14 +697,29 @@ namespace banana::pkmn
 					for (int i = 0; i < na; i++) t.abilities.push_back(decodeText(rom + ab + i * e, e));
 				}
 			}
+			else if (!western)
+			{
+				t.abilities.clear();
+				for (int i = 0; i < 78; i++) t.abilities.push_back(zh_tw::ABILITIES[i]);
+			}
 			// items: 44 bytes (name[14], its own index, price, hold effect, parameter, description, importance, ?, pocket...)
 			long it = romPtr(rom, n, 0x1c8, 44 * 2);
 			if (it >= 0)
 				for (int i = 0; i < 2000 && it + (i + 1) * 44 <= (long)n; i++)
 				{
 					const uint8_t* e = rom + it + i * 44;
-					if (nameAt(e, 14) < 0 && le16(e + 14) != i) break;
-					t.items.push_back({ decodeText(e, 14), e[0x1a] });
+					if (western)
+					{
+						if (nameAt(e, 14) < 0 && le16(e + 14) != i) break;
+						t.items.push_back({ decodeText(e, 14), e[0x1a] });
+					}
+					else
+					{
+						if (!memchr(e, 0xff, 14) && le16(e + 14) != i) break;
+						std::string nm = i < 377 ? zh_tw::ITEMS[i] : "";
+						if (nm.empty() && i > 0) nm = "#" + std::to_string(i);
+						t.items.push_back({ nm, e[0x1a] });
+					}
 				}
 			// icons: a pointer a species, a palette number a species, the palettes (sprite palettes: pointer, tag 56000 + i)
 			long ic = romPtr(rom, n, 0x138, 4 * (size_t)(ns + 1)), ip = romPtr(rom, n, 0x13c, ns + 1), pl = romPtr(rom, n, 0x140, 8 * 3);
@@ -748,6 +791,11 @@ namespace banana::pkmn
 				{
 					t.mapNames.assign(0x58, "");
 					for (int i = 0; i < bestLen; i++) t.mapNames.push_back(decodeText(rom + romPtr(rom, n, best + i * 4), 22));
+				}
+				else if (t.nonWestern)
+				{
+					t.mapNames.assign(0x58, "");
+					for (int i = 0; i < 109; i++) t.mapNames.push_back(zh_tw::FRLG_MAPS[i]);
 				}
 				// the region maps: 22 x 15 sections a layer (Kanto, the Sevii Islands; a map layer and a dungeon one)
 				t.mapsecNone = 0xc5;
@@ -936,6 +984,15 @@ namespace banana::pkmn
 					if ((int)t.dexSpecies.size() <= d) t.dexSpecies.resize(d + 1, 0);
 					if (!t.dexSpecies[d]) t.dexSpecies[d] = (uint16_t)s;
 				}
+			}
+		}
+		if (t.nonWestern && t.species.empty())
+		{
+			t.species.resize((size_t)t.numSpecies);
+			for (int s = 1; s < t.numSpecies; s++)
+			{
+				uint16_t d = (size_t)s < t.natDex.size() ? t.natDex[s] : 0;
+				t.species[s] = (d >= 1 && d <= 386) ? zh_tw::SPECIES[d] : "?";
 			}
 		}
 		// the Pokédex entries: the category name first ("UNKNOWN" for none, "SEED" for Bulbasaur), 32 or 36 bytes each

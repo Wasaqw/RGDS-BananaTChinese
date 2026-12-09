@@ -17,6 +17,7 @@
 // Emerald, FireRed and LeafGreen point at most of these from their ROM header (0x100 on); Ruby and Sapphire don't, so
 // every table is also found by its shape, and each one is checked by its first entries either way.
 #include "gba/gen3rom.h"
+#include "zh_tw_gen3.inc"
 #include "gba/gen3map.h"
 #include "gba/expansion.h"
 #include "gba/hacks.h"
@@ -682,7 +683,7 @@ namespace banana::gba
 		bool placeholder(const std::string& s)
 		{
 			if (s.empty() || s[0] == '?' || s == "-" || s == "Bad Egg" || s == "BAD EGG") return true;
-			for (char c : s) if (isalpha((unsigned char)c)) return false;
+			for (char c : s) if (isalpha((unsigned char)c) || (unsigned char)c >= 0x80) return false;
 			return true;	// (no letters: an unused slot)
 		}
 	}
@@ -856,9 +857,9 @@ namespace banana::gba
 			const size_t a = (size_t)x.items + 44 * (size_t)i;
 			ItemData& it = out->items[item4((uint16_t)i)];
 			if (src.hack && !it.name.empty()) continue;		// (two of a hack's items by one name: the first)
-			it.name = name(rom, n, (long)a, 14);
+			it.name = t.nonWestern ? t.itemName((uint16_t)i) : name(rom, n, (long)a, 14);
 			it.price = le16(rom + a + 16);
-			it.description = text(rom, n, ptr(rom, n, a + 20), 200);
+			if (!t.nonWestern) it.description = text(rom, n, ptr(rom, n, a + 20), 200);
 			if (src.hack) it.pocket = itemPocket[i];
 			else if ((size_t)i < NUM_ITEMS3) it.pocket = ITEMS[i].pocket;
 			else it.pocket = pocketOf(rom[a + 26]);
@@ -889,20 +890,23 @@ namespace banana::gba
 			// (Gen III: the category by the type - Normal to Steel physical, Fire to Dark special; no damage: status)
 			if (split) d.cat = e[10] == 0 ? MoveCategory::PHYSICAL : e[10] == 1 ? MoveCategory::SPECIAL : MoveCategory::STATUS;
 			else d.cat = d.power == 0 ? MoveCategory::STATUS : e[2] < 9 ? MoveCategory::PHYSICAL : MoveCategory::SPECIAL;
-			if (x.moveDesc >= 0 && (size_t)m <= x.moveDescs) d.description = text(rom, n, ptr(rom, n, (size_t)x.moveDesc + 4 * (m - 1)), 200);
+			if (!t.nonWestern && x.moveDesc >= 0 && (size_t)m <= x.moveDescs) d.description = text(rom, n, ptr(rom, n, (size_t)x.moveDesc + 4 * (m - 1)), 200);
 		}
 
 		// abilities, natures
 		out->abilities = t.abilities;
 		out->abilityText.resize(out->abilities.size());
-		for (size_t i = 0; x.abilityDesc >= 0 && i < out->abilities.size() && (src.hack || i < 78); i++)
+		for (size_t i = 0; !t.nonWestern && x.abilityDesc >= 0 && i < out->abilities.size() && (src.hack || i < 78); i++)
 			out->abilityText[i] = text(rom, n, ptr(rom, n, (size_t)x.abilityDesc + 4 * i), 200);
-		for (int i = 0; x.natures >= 0 && i < 25; i++)
-		{
-			std::string nm = name(rom, n, ptr(rom, n, (size_t)x.natures + 4 * i), src.hack ? 32 : 16);
-			if (src.hack && nm.find('(') != std::string::npos) nm.erase(nm.find('('));	// (its stats after the name: left out)
-			out->natures.push_back(nm);
-		}
+		if (t.nonWestern)
+			for (int i = 0; i < 25; i++) out->natures.push_back(pkmn::zh_tw::NATURES[i]);
+		else
+			for (int i = 0; x.natures >= 0 && i < 25; i++)
+			{
+				std::string nm = name(rom, n, ptr(rom, n, (size_t)x.natures + 4 * i), src.hack ? 32 : 16);
+				if (src.hack && nm.find('(') != std::string::npos) nm.erase(nm.find('('));	// (its stats after the name: left out)
+				out->natures.push_back(nm);
+			}
 
 		// TMs: Gen IV's numbers (TM01-50 = 1-50, HM01-08 = 93-100: tmNumber() in logic.cpp on Gen IV item ids)
 		// (a CFRU hack's TMs past 92 have no Gen IV number: left out)
@@ -933,10 +937,10 @@ namespace banana::gba
 				const size_t a = (size_t)t.dexEntries + dn * (size_t)t.dexStride;
 				if (a + (size_t)t.dexStride <= n)
 				{
-					sp.category = name(rom, n, (long)a, 12);
+					if (!t.nonWestern) sp.category = name(rom, n, (long)a, 12);
 					sp.height = le16(rom + a + 12); sp.weight = le16(rom + a + 14);
-					sp.dexText = text(rom, n, ptr(rom, n, a + 16), 400);
-					if (t.dexStride >= 36 && !src.hack)
+					if (!t.nonWestern) sp.dexText = text(rom, n, ptr(rom, n, a + 16), 400);
+					if (t.dexStride >= 36 && !src.hack && !t.nonWestern)
 					{
 						std::string p2 = text(rom, n, ptr(rom, n, a + 20), 400);
 						if (!p2.empty()) sp.dexText += (sp.dexText.empty() ? "" : " ") + p2;
@@ -1075,8 +1079,16 @@ namespace banana::gba
 			Trainer tr;
 			tr.id = (uint16_t)i;
 			const uint8_t cls = rom[a + 1], flags = rom[a];
-			if (x.classes >= 0 && cls < x.numClasses) tr.cls = name(rom, n, x.classes + 13 * (long)cls, 13);
-			tr.name = name(rom, n, (long)a + 4, 12);
+			if (t.nonWestern)
+			{
+				tr.cls = "訓練家";
+				tr.name = "#" + std::to_string(i);
+			}
+			else
+			{
+				if (x.classes >= 0 && cls < x.numClasses) tr.cls = name(rom, n, x.classes + 13 * (long)cls, 13);
+				tr.name = name(rom, n, (long)a + 4, 12);
+			}
 			tr.doubleBattle = le32(rom + a + 24) != 0;
 			const int size = rom[a + 32], stride = flags & 1 ? 16 : 8;
 			long p = ptr(rom, n, a + 36, (size_t)stride * size);
