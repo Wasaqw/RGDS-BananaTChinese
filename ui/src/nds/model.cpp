@@ -29,6 +29,8 @@ namespace banana::nds
 			'E',	// USA, and the English European dumps that carry it
 			'S',	// Spain (the Latin American fan translations keep its code)
 			'O',	// Black 2/White 2's international English code
+			'J',	// Japan (and Chinese fan translations built on Japanese releases)
+			'C',	// Chinese custom region code
 		};
 		const char lang = g.code.size() == 4 ? g.code[3] : 0;
 		if (std::find(std::begin(CHECKED_LANGUAGES), std::end(CHECKED_LANGUAGES), lang) == std::end(CHECKED_LANGUAGES)) return g;

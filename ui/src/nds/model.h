@@ -123,6 +123,7 @@ namespace banana::nds
 	struct RomData
 	{
 		Game game;
+		bool nonWestern = false;				// non-Western (e.g. Japanese/Chinese) ROM: names supplied by zh_tw tables
 		std::vector<Species> species;			// index = national dex number (0 = none); forms after dexSize
 		std::vector<MoveData> moves;
 		std::vector<std::string> abilities, natures;

@@ -2,6 +2,7 @@
 #include "nds/rom.h"
 #include "nds/nitro.h"
 #include "nds/townmap.h"
+#include "nds/zh_tw_nds.inc"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -290,6 +291,29 @@ namespace banana::nds
 
 			bool texts()
 			{
+				const char lang = out.game.code.size() == 4 ? out.game.code[3] : 0;
+				if (lang == 'J' || lang == 'C')
+				{
+					out.nonWestern = true;
+					const size_t spCount = (size_t)out.game.dexSize + 1;
+					out.species.resize(spCount);
+					for (size_t i = 0; i < spCount && i < 650; i++) out.species[i].name = zh_tw::SPECIES[i];
+					const size_t mvCount = gen() == Gen::IV ? 468 : 560;
+					out.moves.resize(mvCount);
+					for (size_t i = 0; i < mvCount; i++) out.moves[i].name = zh_tw::MOVES[i];
+					const size_t abCount = gen() == Gen::IV ? 124 : 165;
+					out.abilities.resize(abCount);
+					for (size_t i = 0; i < abCount; i++) out.abilities[i] = zh_tw::ABILITIES[i];
+					out.abilityText.resize(abCount);
+					out.natures.resize(25);
+					for (size_t i = 0; i < 25; i++) out.natures[i] = zh_tw::NATURES[i];
+					const size_t itCount = gen() == Gen::IV ? 537 : 639;
+					out.items.resize(itCount);
+					for (size_t i = 0; i < itCount; i++) out.items[i].name = zh_tw::itemName((uint16_t)i);
+					out.locationNames.resize(256);
+					for (size_t i = 0; i < 256; i++) out.locationNames[i] = "區域 #" + std::to_string(i);
+					return true;
+				}
 				if (!narc(f.text, textBuf, text)) return false;
 				auto names = bank(f.bSpecies);
 				if (names.size() <= (size_t)out.game.dexSize) { err = "the species names aren't where this game keeps them"; return false; }
@@ -859,7 +883,8 @@ namespace banana::nds
 			{
 				Bytes db, pb; Narc dn, pn;
 				if (!narc(f.trdata, db, dn) || !narc(f.trpoke, pb, pn)) return false;
-				auto names = bank(f.bTrNames), classes = bank(f.bTrClasses);
+				std::vector<std::string> names, classes;
+				if (!out.nonWestern) { names = bank(f.bTrNames); classes = bank(f.bTrClasses); }
 				const bool g5 = gen() == Gen::V, seal = !g5 && !isDp(id());
 				// (an hg-engine build's teams carry fields its flags don't name - Origin HeartGold's: 28 bytes a Pokémon with
 				// moves and an item, EVs among them - and its level doesn't read as hg-engine's macros write it: the teams
@@ -873,8 +898,16 @@ namespace banana::nds
 					bool moves = flags & 1, item = flags & 2;
 					Trainer t;
 					t.id = (uint16_t)i;
-					t.cls = cls < classes.size() ? classes[cls] : "";
-					t.name = i < names.size() ? names[i] : "";
+					if (out.nonWestern)
+					{
+						t.cls = "訓練家";
+						t.name = "#" + std::to_string(i);
+					}
+					else
+					{
+						t.cls = cls < classes.size() ? classes[cls] : "";
+						t.name = i < names.size() ? names[i] : "";
+					}
 					t.doubleBattle = g5 ? d.u8(2) != 0 : d.u32(16) != 0;
 					size_t size = (g5 ? 8 : 6) + (item ? 2 : 0) + (moves ? 8 : 0) + (seal ? 2 : 0);
 					for (size_t k = 0; k < count && (k + 1) * size <= p.n; k++)

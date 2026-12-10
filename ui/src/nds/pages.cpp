@@ -771,7 +771,7 @@ namespace banana::nds
 			const Species* sp = species(n);
 			return sp && !sp->name.empty() ? sp->name : "#" + std::to_string(n);
 		}
-		std::string monLabel(const Mon& m) const { return m.egg ? tr("Egg") : !m.nick.empty() ? m.nick : speciesName(m.species); }
+		std::string monLabel(const Mon& m) const { return m.egg ? tr("Egg") : (!m.nick.empty() && (!dt.rom || !dt.rom->nonWestern)) ? m.nick : speciesName(m.species); }
 		const MoveData* move(uint16_t n) const { return dt.rom && n > 0 && n < dt.rom->moves.size() ? &dt.rom->moves[n] : nullptr; }
 		std::string moveName(uint16_t n) const { const MoveData* m = move(n); return m ? m->name : "-"; }
 		std::string itemName(uint16_t n) const
