@@ -1325,7 +1325,7 @@ namespace banana::nds
 			float cy = y + 32;
 			float cx = x + 14 + typeChip(md->type, x + 14, cy) + 8;
 			Color vc = status ? p.muted : q == 0 ? p.line : q > 4 ? good() : q < 4 ? warn() : p.ink;
-			std::string vt = status ? (v && !v->note.empty() ? v->note : tr("Status move")) : tr(verdict(q));
+			std::string vt = status ? (v && !v->note.empty() ? tr(v->note.c_str()) : tr("Status move")) : tr(verdict(q));
 			if (!status)
 			{
 				mw = chip(times(q), mc, 0, 0, true, true, 20);
@@ -1339,7 +1339,7 @@ namespace banana::nds
 			by = y + 34;
 			if (status)
 			{
-				std::string vt = v && !v->note.empty() ? v->note : tr("Status move");
+				std::string vt = v && !v->note.empty() ? tr(v->note.c_str()) : tr("Status move");
 				text(vt, false, 12, x + 14, y + 36, p.muted, v && !v->note.empty(), w - 28);
 				return;
 			}
@@ -1374,7 +1374,7 @@ namespace banana::nds
 		float ty = by + 11;
 		float dw = text(d, true, 12, x + 14, ty, p.ink, true);
 		float ww = text(what, false, 12, x + 14 + dw + 6, ty, best ? p.accent : p.muted, true);
-		std::string right = !v->note.empty() ? v->note : firstNote;
+		std::string right = !v->note.empty() ? tr(v->note.c_str()) : firstNote;
 		if (!right.empty()) text(right, false, 12, x + 14 + dw + ww + 18, ty, p.muted, !v->note.empty(), x + w - 14 - (x + 14 + dw + ww + 18));
 	}
 
@@ -1489,7 +1489,7 @@ namespace banana::nds
 					if (!c.tip.empty())
 					{
 						pixels(PX_SPARK, 7, 26, bottom - 21, k(), [&](char) { return p.accent; });
-						text(c.tip, false, 12, 46, bottom - 24, p.accent, true, 296);
+						text(tr(c.tip.c_str()), false, 12, 46, bottom - 24, p.accent, true, 296);
 						break;
 					}
 			}
@@ -1811,7 +1811,7 @@ namespace banana::nds
 			for (auto& part : a->scoreParts)
 			{
 				if (py > y + 210) break;
-				text(part.name, false, 12, 26, py, p.ink, true, 90);
+				text(tr(part.name.c_str()), false, 12, 26, py, p.ink, true, 90);
 				float f = part.max > 0 ? (float)part.score / part.max : 0;
 				bar(118, py + 4, 70, 7, f, f >= 0.7f ? Color::hex(GOOD) : f >= 0.45f ? Color::hex(HP_YELLOW) : Color::hex(BAD));
 				textR(std::to_string(part.score), true, 12, 214, py, p.ink, true);

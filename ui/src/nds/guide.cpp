@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <set>
+#include <unistd.h>
 #include "../json.h"
 
 namespace banana::nds
@@ -295,12 +296,21 @@ namespace banana::nds
 		return true;
 	}
 
+	static std::string guideFilePath(bool gba, const std::string& file)
+	{
+		const char* e = getenv(gba ? "BANANA_GBA_GUIDE" : "BANANA_NDS_GUIDE");
+		if (e && *e) return std::string(e) + "/" + file;
+		std::string card = std::string("/data/banana/companions/") + (gba ? "gba-pokemon/" : "nds-pokemon/") + file;
+		if (access(card.c_str(), R_OK) == 0) return card;
+		return std::string(gba ? gbaGuideDir() : guideDir()) + "/" + file;
+	}
+
 	bool loadGuide(const Game& game, GuideData& out, std::string* why, const GuideResolver* resolver)
 	{
 		if (game.id == GameId::HACK)	// (a ROM hack: its key is its file's name and the file's "game")
 		{
 			if (game.hack.empty()) { if (why) *why = "a ROM hack without a key"; return false; }
-			if (!loadGuideFile(std::string(gbaGuideDir()) + "/" + game.hack + ".json", out, GameId::NONE, why, resolver)) return false;
+			if (!loadGuideFile(guideFilePath(true, game.hack + ".json"), out, GameId::NONE, why, resolver)) return false;
 			if (out.game != game.hack) { if (why) *why = game.hack + ".json is the guide of another game"; out = GuideData(); return false; }
 			return true;
 		}
@@ -309,6 +319,6 @@ namespace banana::nds
 		if (!game.hack.empty()) { if (why) *why = "no guide for the ROM hack " + game.hack; return false; }
 		std::string f = guideFileName(game.id);
 		if (f.empty()) { if (why) *why = "not one of the nine games"; return false; }
-		return loadGuideFile(std::string(game.gen == Gen::III ? gbaGuideDir() : guideDir()) + "/" + f, out, game.id, why, resolver);
+		return loadGuideFile(guideFilePath(game.gen == Gen::III, f), out, game.id, why, resolver);
 	}
 }

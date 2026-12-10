@@ -2234,7 +2234,9 @@ int main(int argc, char** argv)
 	if (!o.theme.empty()) settings["theme"] = "file:" + o.theme;	// --theme: the theme being made (headless render)
 	// the menu's language (Settings > System > Language): every text laid out goes through its translations; the lines
 	// with none stay English and are listed in /run/banana/lang-missing.txt (for the translator's next round)
-	const std::string langDir = o.assets + "/../lang";
+	const std::string sysLangDir = o.assets + "/../lang";
+	const std::string cardLangFile = o.data + "/lang/" + settings["language"] + ".tsv";
+	const std::string langDir = (!settings["language"].empty() && access(cardLangFile.c_str(), R_OK) == 0) ? (o.data + "/lang") : sysLangDir;
 	if (lang::load(langDir, settings["language"], { "menu", "settings", "systems" }) && lang::active())
 	{
 		lang::missingLog(envOr("BANANA_LANG_MISSING", "/run/banana/lang-missing.txt"));

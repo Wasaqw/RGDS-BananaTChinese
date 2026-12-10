@@ -1936,3 +1936,16 @@ settings		Your lead's moves against the foe with the damage each does, who moves
 settings		Your party	你的隊伍
 settings		Your party shows here once you have your first Pokémon.	獲得第一隻寶可夢後會顯示於此。
 settings		Your team	隊伍分析
+settings		no damage	無傷害
+settings		its ability blocks it	特性無效化
+settings		no effect	沒有效果
+settings		power varies	威力浮動
+settings		KO	確定擊倒
+settings		no PP left	已無 PP
+settings		on the first turn only	僅限首回合有效
+settings		better the longer the battle lasts	回合越長捕獲率越高
+settings		sleep or freeze doubles it	睡眠或冰凍加成 x2
+settings		sleep or freeze: x2.5	睡眠或冰凍加成 x2.5
+settings		Coverage	打擊面
+settings		Defence	防禦面
+settings		Levels	等級
